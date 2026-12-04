@@ -6,6 +6,7 @@ using ECommerce.Domain.Entities.CatalogEntities;
 using ECommerce.Domain.Interfaces;
 using ECommerce.Domain.Interfaces.CatalogInterfaces;
 using ECommerce.Domain.Interfaces.OrderInterfaces;
+using FluentValidation;
 
 namespace ECommerce.Application.Services.Reviews
 {
@@ -16,23 +17,37 @@ namespace ECommerce.Application.Services.Reviews
         private readonly IOrderRepository _orderRepo;
         private readonly IUnitOfWork _unitOfWork;
         private readonly IMapper _mapper;
+        private readonly IValidator<CreateReviewDto> _validator;
 
         public ReviewService(
             IReviewRepository reviewRepo,
             IProductRepository productRepo,
             IOrderRepository orderRepo,
             IUnitOfWork unitOfWork,
-            IMapper mapper)
+            IMapper mapper,
+            IValidator<CreateReviewDto> validator)
         {
             _reviewRepo = reviewRepo;
             _productRepo = productRepo;
             _orderRepo = orderRepo;
             _unitOfWork = unitOfWork;
             _mapper = mapper;
+            _validator = validator;
         }
 
         public async Task<ReviewDto> AddReviewAsync(Guid userId, string userName, CreateReviewDto dto, CancellationToken cancellationToken = default)
         {
+            var validationResult = await _validator.ValidateAsync(
+                                dto, cancellationToken);
+
+            if (!validationResult.IsValid)
+            {
+                throw new BadRequestException(
+                    string.Join("; ", validationResult.Errors
+                        .Select(e => e.ErrorMessage)));
+            }
+
+
             var product = await _productRepo.GetByIdAsync(dto.ProductId, cancellationToken);
             if (product == null)
                 throw new NotFoundException("Product not found.");

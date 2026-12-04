@@ -13,7 +13,11 @@ namespace ECommerce.Application.Mappings
                 .ForMember(dest => dest.Price, opt => opt.MapFrom(src => src.Product.Price))
                 .ForMember(dest => dest.DiscountPrice, opt => opt.MapFrom(src => src.Product.DiscountPrice))
                 .ForMember(dest => dest.InStock, opt => opt.MapFrom(src => src.Product.IsActive && src.Product.StockQuantity > 0))
-                .ForMember(dest => dest.ImageUrl, opt => opt.MapFrom(src => src.Product.Images.FirstOrDefault() != null ? src.Product.Images.FirstOrDefault().Url : null));
+                .ForMember(dest => dest.ImageUrl, opt => opt.MapFrom(
+                         src => src.Product.Images
+                        .OrderByDescending(img => img.IsMain)
+                        .Select(img => img.Url)
+                        .FirstOrDefault()));
         }
     }
 }

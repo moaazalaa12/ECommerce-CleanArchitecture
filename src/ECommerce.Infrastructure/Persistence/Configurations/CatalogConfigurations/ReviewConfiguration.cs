@@ -16,7 +16,8 @@ namespace ECommerce.Infrastructure.Persistence.Configurations.CatalogConfigurati
             builder.HasKey(r => r.Id);
             
             builder.HasIndex(r => new { r.UserId, r.ProductId })
-                   .IsUnique();
+                   .IsUnique()
+                   .HasFilter("[IsDeleted] = 0");
 
             builder.Property(r => r.Rating)
                    .IsRequired();
