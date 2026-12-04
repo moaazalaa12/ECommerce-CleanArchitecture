@@ -34,6 +34,7 @@ public class StockReservationCleanupJob(IStockReservationRepository _reservation
                 _logger.LogInformation(
                     "Returned {Qty} units of Product {ProductId} to stock.",
                     reservation.Quantity, reservation.ProductId);
+
             }
         }
 
