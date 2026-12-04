@@ -17,7 +17,9 @@ namespace ECommerce.Infrastructure.Persistence.Configurations.UserConfigurations
             builder.HasKey(w => w.Id);
 
             builder.HasIndex(w => new { w.UserId, w.ProductId })
-                   .IsUnique();
+                   .IsUnique()
+                   .HasFilter("[IsDeleted] = 0");
+
 
             builder.HasOne(w => w.Product)
                 .WithMany(p => p.WishlistItems)
