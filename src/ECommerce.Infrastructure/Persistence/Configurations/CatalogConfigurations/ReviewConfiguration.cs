@@ -31,7 +31,7 @@ namespace ECommerce.Infrastructure.Persistence.Configurations.CatalogConfigurati
                 .OnDelete(DeleteBehavior.Cascade);
 
             builder.HasOne<ApplicationUser>()
-                .WithMany()
+                .WithMany(u => u.Reviews)
                 .HasForeignKey(r => r.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
         }

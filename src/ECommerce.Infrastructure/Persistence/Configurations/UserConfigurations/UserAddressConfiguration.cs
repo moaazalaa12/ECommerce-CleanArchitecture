@@ -1,4 +1,5 @@
 ﻿using ECommerce.Domain.Entities.UserEntities;
+using ECommerce.Infrastructure.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using System;
@@ -19,6 +20,11 @@ namespace ECommerce.Infrastructure.Persistence.Configurations.UserConfigurations
                 ad.Property(a => a.Country).HasColumnName("Country").HasMaxLength(100).IsRequired();
                 ad.Property(a => a.ZipCode).HasColumnName("ZipCode").HasMaxLength(20).IsRequired();
             });
+
+            builder.HasOne<ApplicationUser>()
+                .WithMany(u => u.Addresses)
+                .HasForeignKey(ua => ua.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
         }
     }
 }
