@@ -49,49 +49,22 @@ public class IdentityService : IIdentityService
         return user?.Email;
     }
 
-    public async Task<AuthResponseDto> LoginAsync(LoginDto dto, CancellationToken cancellationToken = default)
+    public async Task<AuthResponseDto> LoginAsync(
+                LoginDto dto,
+                CancellationToken cancellationToken = default)
     {
-        // 1. Validate user credentials
         var user = await ValidateCredentialsAsync(
             dto, cancellationToken);
 
-        // 2. Generate access token
-        var (accessToken, accessTokenExpiresAt) =
-            await _jwtTokenService.GenerateAccessTokenAsync(user);
+        var expiresAt = DateTime.UtcNow.AddDays(
+            _jwtSettings.RefreshTokenDurationInDays);
 
-        // 3. Generate refresh token
-        var refreshToken = _refreshTokenService.GenerateToken();
-
-        // 4. Hash refresh token
-        var tokenHash = _refreshTokenService.HashToken(refreshToken);
-
-        var now = DateTime.UtcNow;
-
-        // 5. Create refresh token entity
-        var refreshTokenEntity = new RefreshToken
-        {
-            Token = tokenHash,
-            UserId = user.Id,
-            Created = now,
-            Expires = now.AddDays(
-                _jwtSettings.RefreshTokenDurationInDays)
-        };
-
-        // 6. Save refresh token hash
-        await _refreshTokenRepository.AddAsync(
-            refreshTokenEntity, cancellationToken);
+        var response = await CreateTokenPairAsync(
+            user, expiresAt, cancellationToken);
 
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-        // 7. Return authentication response
-        return new AuthResponseDto
-        {
-            AccessToken = accessToken,
-            AccessTokenExpiresAtUtc = accessTokenExpiresAt,
-
-            RefreshToken = refreshToken,
-            RefreshTokenExpiresAtUtc = refreshTokenEntity.Expires
-        };
+        return response;
     }
 
     public async Task RegisterAsync(RegisterDto dto, CancellationToken cancellationToken = default)
@@ -157,6 +130,89 @@ public class IdentityService : IIdentityService
         }
 
     }
+    public async Task<AuthResponseDto> RefreshAsync(
+                RefreshTokenDto dto,
+                CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(dto.RefreshToken) ||
+            dto.RefreshToken.Length != 88)
+        {
+            throw new UnauthorizedException(
+                "Invalid refresh token.");
+        }
+
+        var tokenHash = _refreshTokenService
+            .HashToken(dto.RefreshToken);
+
+        var storedToken = await _refreshTokenRepository
+            .GetByTokenHashAsync(tokenHash, cancellationToken);
+
+        if (storedToken == null || !storedToken.IsActive)
+        {
+            throw new UnauthorizedException(
+                "Invalid refresh token.");
+        }
+
+        var user = await _userManager
+            .FindByIdAsync(storedToken.UserId.ToString());
+
+        if (user == null ||
+            !await _signInManager.CanSignInAsync(user) ||
+            await _userManager.IsLockedOutAsync(user) ||
+            user.TwoFactorEnabled)
+        {
+            throw new UnauthorizedException(
+                "Unable to refresh session.");
+        }
+
+        await _unitOfWork.BeginTransactionAsync(
+            cancellationToken);
+
+        try
+        {
+            var revoked = await _refreshTokenRepository
+                .TryRevokeActiveAsync(
+                    tokenHash, cancellationToken);
+
+            if (!revoked)
+            {
+                throw new UnauthorizedException(
+                    "Invalid refresh token.");
+            }
+
+            var response = await CreateTokenPairAsync(
+                user, storedToken.Expires, cancellationToken);
+
+            await _unitOfWork.CommitAsync(cancellationToken);
+
+            return response;
+        }
+        catch
+        {
+            await _unitOfWork.RollbackAsync(
+                CancellationToken.None);
+
+            throw;
+        }
+    }
+
+    public async Task RevokeAsync(
+        RefreshTokenDto dto,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(dto.RefreshToken) ||
+            dto.RefreshToken.Length != 88)
+        {
+            throw new BadRequestException(
+                "Invalid refresh token.");
+        }
+
+        var tokenHash = _refreshTokenService
+            .HashToken(dto.RefreshToken);
+
+        await _refreshTokenRepository.TryRevokeActiveAsync(
+            tokenHash, cancellationToken);
+    }
 
     private async Task<ApplicationUser> ValidateCredentialsAsync(LoginDto dto, CancellationToken cancellationToken = default)
     {
@@ -191,5 +247,37 @@ public class IdentityService : IIdentityService
         }
 
         return user;
+    }
+
+    private async Task<AuthResponseDto> CreateTokenPairAsync(
+            ApplicationUser user,
+            DateTime refreshTokenExpiresAt,
+            CancellationToken cancellationToken)
+    {
+        var (accessToken, accessTokenExpiresAt) =
+            await _jwtTokenService.GenerateAccessTokenAsync(user);
+
+        var refreshToken = _refreshTokenService.GenerateToken();
+
+        var tokenHash = _refreshTokenService.HashToken(refreshToken);
+
+        var refreshTokenEntity = new RefreshToken
+        {
+            Token = tokenHash,
+            UserId = user.Id,
+            Created = DateTime.UtcNow,
+            Expires = refreshTokenExpiresAt
+        };
+
+        await _refreshTokenRepository.AddAsync(
+            refreshTokenEntity, cancellationToken);
+
+        return new AuthResponseDto
+        {
+            AccessToken = accessToken,
+            AccessTokenExpiresAtUtc = accessTokenExpiresAt,
+            RefreshToken = refreshToken,
+            RefreshTokenExpiresAtUtc = refreshTokenEntity.Expires
+        };
     }
 }
