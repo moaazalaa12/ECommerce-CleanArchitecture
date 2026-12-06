@@ -8,4 +8,7 @@ public interface IIdentityService
     Task RegisterAsync(
         RegisterDto dto,
         CancellationToken cancellationToken = default);
+    Task<Guid> ValidateCredentialsAsync(
+        LoginDto dto,
+        CancellationToken cancellationToken = default);
 }

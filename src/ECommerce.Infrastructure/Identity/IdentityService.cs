@@ -10,14 +10,22 @@ namespace ECommerce.Infrastructure.Identity;
 public class IdentityService : IIdentityService
 {
     private readonly UserManager<ApplicationUser> _userManager;
+    private readonly SignInManager<ApplicationUser> _signInManager;
     private readonly IValidator<RegisterDto> _registerValidator;
+    private readonly IValidator<LoginDto> _loginValidator;
 
     private readonly IUnitOfWork _unitOfWork;
 
-    public IdentityService(UserManager<ApplicationUser> userManager, IValidator<RegisterDto> registerValidator, IUnitOfWork unitOfWork)
+    public IdentityService(UserManager<ApplicationUser> userManager, 
+                            SignInManager<ApplicationUser> signInManager, 
+                            IValidator<RegisterDto> registerValidator, 
+                            IValidator<LoginDto> loginValidator, 
+                            IUnitOfWork unitOfWork)
     {
         _userManager = userManager;
+        _signInManager = signInManager;
         _registerValidator = registerValidator;
+        _loginValidator = loginValidator;
         _unitOfWork = unitOfWork;
     }
 
@@ -89,5 +97,40 @@ public class IdentityService : IIdentityService
             throw;
         }
 
+    }
+
+    public async Task<Guid> ValidateCredentialsAsync(LoginDto dto, CancellationToken cancellationToken = default)
+    {
+        var validationResult = await _loginValidator.ValidateAsync(dto, cancellationToken);
+
+        if(!validationResult.IsValid)
+        {
+            throw new BadRequestException(
+               string.Join("; ",
+                   validationResult.Errors
+                       .Select(e => e.ErrorMessage)));
+        }
+
+        var user = await _userManager.FindByEmailAsync(dto.Email);
+
+        if(user == null)
+        {
+            throw new UnauthorizedException(
+                "Unable to sign in with the provided credentials.");
+        }
+
+        var result = await _signInManager
+               .CheckPasswordSignInAsync(
+                   user,
+                   dto.Password,
+                   lockoutOnFailure: true);
+
+        if (!result.Succeeded || user.TwoFactorEnabled)
+        {
+            throw new UnauthorizedException(
+                "Unable to sign in with the provided credentials.");
+        }
+
+        return user.Id;
     }
 }

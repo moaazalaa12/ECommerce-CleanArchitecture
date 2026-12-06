@@ -94,6 +94,7 @@ public static class DependencyInjection
         .AddDefaultTokenProviders();
 
         services.AddScoped<IIdentityService, IdentityService>();
+        services.AddScoped<JwtTokenService>();
 
         return services;
     }
