@@ -8,6 +8,7 @@ using ECommerce.Infrastructure.BackgroundJobs;
 using ECommerce.Infrastructure.ExternalServices.Payment;
 using ECommerce.Infrastructure.Identity;
 using ECommerce.Infrastructure.Persistence.DbContext;
+using ECommerce.Infrastructure.Persistence.Seeders;
 using ECommerce.Infrastructure.Repositories;
 using ECommerce.Infrastructure.Repositories.CatalogRepositories;
 using ECommerce.Infrastructure.Repositories.OrderRepositories;
@@ -49,7 +50,7 @@ public static class DependencyInjection
         services.AddScoped<IPaymentService, PaymentService>();
 
         // 4. Register Seeders
-        // services.AddScoped<RoleSeeder>();
+        services.AddScoped<RoleSeeder>();
         // services.AddScoped<CategorySeeder>();
 
         // 5. Register Background Jobs (Hosted Services)

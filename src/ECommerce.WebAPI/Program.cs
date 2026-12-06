@@ -2,6 +2,7 @@ using ECommerce.Application;
 using ECommerce.Application.Interfaces.Notifications;
 using ECommerce.Infrastructure;
 using ECommerce.Infrastructure.BackgroundJobs;
+using ECommerce.Infrastructure.Persistence.Seeders;
 using ECommerce.WebAPI.Handlers;
 using ECommerce.WebAPI.Hubs;
 using ECommerce.WebAPI.Services;
@@ -117,12 +118,12 @@ app.MapControllers();
 app.MapHub<NotificationHub>("/hubs/notifications");
 
 // 7. Optional: Run Seeders on Startup
-/*
+
 using (var scope = app.Services.CreateScope())
 {
     var roleSeeder = scope.ServiceProvider.GetRequiredService<RoleSeeder>();
     await roleSeeder.SeedAsync();
 }
-*/
+
 
 app.Run();

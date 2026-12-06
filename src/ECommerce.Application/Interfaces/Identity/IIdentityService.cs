@@ -1,7 +1,11 @@
-﻿namespace ECommerce.Application.Interfaces.Identity;
+﻿using ECommerce.Application.DTOs.Identity;
+
+namespace ECommerce.Application.Interfaces.Identity;
 
 public interface IIdentityService
 {
     Task<string?> GetUserEmailAsync(Guid userId);
-    Task<bool> CreateUserAsync(string email, string password);
+    Task RegisterAsync(
+        RegisterDto dto,
+        CancellationToken cancellationToken = default);
 }
