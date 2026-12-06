@@ -44,6 +44,7 @@ public static class DependencyInjection
         services.AddScoped<INotificationRepository, NotificationRepository>();
         services.AddScoped<IWishlistItemRepository, WishlistItemRepository>();
         services.AddScoped<IReviewRepository, ReviewRepository>();
+        services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
 
         // 3. Register External Services
         // services.AddTransient<IEmailService, SmtpEmailService>();
@@ -95,6 +96,7 @@ public static class DependencyInjection
 
         services.AddScoped<IIdentityService, IdentityService>();
         services.AddScoped<JwtTokenService>();
+        services.AddScoped<RefreshTokenService>();
 
         return services;
     }

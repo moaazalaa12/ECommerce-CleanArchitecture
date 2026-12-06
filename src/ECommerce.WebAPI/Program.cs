@@ -32,7 +32,8 @@ var jwtSettings = builder.Configuration
 if (string.IsNullOrWhiteSpace(jwtSettings.Key) ||
     string.IsNullOrWhiteSpace(jwtSettings.Issuer) ||
     string.IsNullOrWhiteSpace(jwtSettings.Audience) ||
-    jwtSettings.DurationInMinutes <= 0)
+    jwtSettings.DurationInMinutes <= 0 ||
+    jwtSettings.RefreshTokenDurationInDays <= 0)
 {
     throw new InvalidOperationException(
         "Invalid JWT configuration.");
