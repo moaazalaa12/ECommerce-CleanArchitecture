@@ -8,7 +8,7 @@ namespace ECommerce.WebAPI.Controllers;
 
 [Route("api/[controller]")]
 [ApiController]
-[AllowAnonymous]
+[Authorize]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public class AuthController : ControllerBase
 {
@@ -20,6 +20,7 @@ public class AuthController : ControllerBase
     }
 
     [HttpPost("register")]
+    [AllowAnonymous]
     [EnableRateLimiting("auth-email")]
     public async Task<IActionResult> Register(
         [FromBody] RegisterDto dto,
@@ -36,6 +37,7 @@ public class AuthController : ControllerBase
     }
 
     [HttpPost("login")]
+    [AllowAnonymous]
     [EnableRateLimiting("auth-login")]
     public async Task<IActionResult> Login(
         [FromBody] LoginDto dto,
@@ -48,6 +50,7 @@ public class AuthController : ControllerBase
     }
 
     [HttpPost("refresh")]
+    [AllowAnonymous]
     [EnableRateLimiting("auth-token")]
     public async Task<IActionResult> Refresh(
         [FromBody] RefreshTokenDto dto,
@@ -60,6 +63,7 @@ public class AuthController : ControllerBase
     }
 
     [HttpPost("revoke")]
+    [AllowAnonymous]
     [EnableRateLimiting("auth-token")]
     public async Task<IActionResult> Revoke(
         [FromBody] RefreshTokenDto dto,
@@ -72,6 +76,7 @@ public class AuthController : ControllerBase
     }
 
     [HttpGet("confirm-email")]
+    [AllowAnonymous]
     [EnableRateLimiting("auth-verification")]
     public async Task<IActionResult> ConfirmEmail(
     [FromQuery] Guid userId,
@@ -88,6 +93,7 @@ public class AuthController : ControllerBase
     }
 
     [HttpPost("resend-confirmation")]
+    [AllowAnonymous]
     [EnableRateLimiting("auth-email")]
     public async Task<IActionResult> ResendConfirmation(
         [FromBody] ResendConfirmationDto dto,
@@ -105,6 +111,7 @@ public class AuthController : ControllerBase
 
 
     [HttpPost("forgot-password")]
+    [AllowAnonymous]
     [EnableRateLimiting("auth-email")]
     public async Task<IActionResult> ForgotPassword(
         [FromBody] ForgotPasswordDto dto,
@@ -121,6 +128,7 @@ public class AuthController : ControllerBase
     }
 
     [HttpPost("reset-password")]
+    [AllowAnonymous]
     [EnableRateLimiting("auth-verification")]
     public async Task<IActionResult> ResetPassword(
         [FromBody] ResetPasswordDto dto,

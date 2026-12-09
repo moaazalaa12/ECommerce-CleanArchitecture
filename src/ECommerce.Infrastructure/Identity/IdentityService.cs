@@ -21,6 +21,7 @@ public class IdentityService : IIdentityService
     private readonly IValidator<LoginDto> _loginValidator;
     private readonly IValidator<ForgotPasswordDto> _forgotPasswordValidator;
     private readonly IValidator<ResetPasswordDto> _resetPasswordValidator;
+    private readonly IValidator<ResendConfirmationDto> _resendConfirmationValidator;
     private readonly JwtTokenService _jwtTokenService;
     private readonly RefreshTokenService _refreshTokenService;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
@@ -43,7 +44,8 @@ public class IdentityService : IIdentityService
                             IOptions<AuthLinkSettings> authLinkSettings,
                             ILogger<IdentityService> logger,
                             IValidator<ForgotPasswordDto> forgotPasswordValidator,
-                            IValidator<ResetPasswordDto> resetPasswordValidator)
+                            IValidator<ResetPasswordDto> resetPasswordValidator,
+                            IValidator<ResendConfirmationDto> resendConfirmationValidator)
     {
         _userManager = userManager;
         _signInManager = signInManager;
@@ -59,6 +61,7 @@ public class IdentityService : IIdentityService
         _logger = logger;
         _forgotPasswordValidator = forgotPasswordValidator;
         _resetPasswordValidator = resetPasswordValidator;
+        _resendConfirmationValidator = resendConfirmationValidator;
     }
 
     public async Task<string?> GetUserEmailAsync(Guid userId)
@@ -185,6 +188,16 @@ public class IdentityService : IIdentityService
                 "Unable to refresh session.");
         }
 
+        if (string.IsNullOrWhiteSpace(storedToken.IssuedSecurityStamp) ||
+                !string.Equals(
+                    storedToken.IssuedSecurityStamp,
+                    user.SecurityStamp,
+                    StringComparison.Ordinal))
+        {
+            throw new UnauthorizedException(
+                "Invalid refresh token.");
+        }
+
         await _unitOfWork.BeginTransactionAsync(
             cancellationToken);
 
@@ -274,6 +287,15 @@ public class IdentityService : IIdentityService
             DateTime refreshTokenExpiresAt,
             CancellationToken cancellationToken)
     {
+        var securityStamp = user.SecurityStamp;
+
+        if (string.IsNullOrWhiteSpace(securityStamp))
+        {
+            throw new UnauthorizedException(
+                "Unable to create session.");
+        }
+
+
         var (accessToken, accessTokenExpiresAt) =
             await _jwtTokenService.GenerateAccessTokenAsync(user);
 
@@ -286,7 +308,8 @@ public class IdentityService : IIdentityService
             Token = tokenHash,
             UserId = user.Id,
             Created = DateTime.UtcNow,
-            Expires = refreshTokenExpiresAt
+            Expires = refreshTokenExpiresAt,
+            IssuedSecurityStamp = securityStamp
         };
 
         await _refreshTokenRepository.AddAsync(
@@ -419,16 +442,17 @@ public class IdentityService : IIdentityService
     }
 
     public async Task ResendConfirmationAsync(
-            ResendConfirmationDto dto,
-            CancellationToken cancellationToken = default)
+                     ResendConfirmationDto dto,
+                     CancellationToken cancellationToken = default)
     {
-        cancellationToken.ThrowIfCancellationRequested();
+        var validationResult = await _resendConfirmationValidator
+            .ValidateAsync(dto, cancellationToken);
 
-        if (string.IsNullOrWhiteSpace(dto.Email) ||
-            dto.Email.Length > 256)
+        if (!validationResult.IsValid)
         {
             throw new BadRequestException(
-                "Invalid email address.");
+                string.Join("; ", validationResult.Errors
+                    .Select(e => e.ErrorMessage)));
         }
 
         var user = await _userManager

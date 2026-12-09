@@ -923,6 +923,10 @@ namespace ECommerce.Infrastructure.Migrations
                         .HasColumnType("bit")
                         .HasDefaultValue(false);
 
+                    b.Property<string>("IssuedSecurityStamp")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
                     b.Property<DateTime?>("Revoked")
                         .HasColumnType("datetime2");
 

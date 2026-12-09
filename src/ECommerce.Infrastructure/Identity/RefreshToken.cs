@@ -8,6 +8,7 @@ public class RefreshToken : BaseEntity
     public DateTime Expires { get; set; }
     public DateTime Created { get; set; } = DateTime.UtcNow;
     public DateTime? Revoked { get; set; }
+    public string? IssuedSecurityStamp { get; set; }
     public Guid UserId { get; set; } = Guid.Empty;
 
 

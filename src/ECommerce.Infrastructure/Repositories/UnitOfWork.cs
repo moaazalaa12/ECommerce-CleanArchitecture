@@ -39,7 +39,7 @@ public class UnitOfWork : IUnitOfWork
         }
         catch
         {
-            await RollbackAsync(cancellationToken);
+            await RollbackAsync(CancellationToken.None);
             throw;
         }
     }

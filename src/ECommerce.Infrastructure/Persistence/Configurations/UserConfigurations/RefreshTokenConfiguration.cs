@@ -19,6 +19,9 @@ namespace ECommerce.Infrastructure.Persistence.Configurations.UserConfigurations
                 .HasForeignKey(rt => rt.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
 
+            builder.Property(rt => rt.IssuedSecurityStamp)
+                    .HasMaxLength(256);
+
             builder.HasIndex(rt => rt.Token)
                 .IsUnique();
         }   

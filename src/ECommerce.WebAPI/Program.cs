@@ -184,7 +184,11 @@ if (app.Environment.IsDevelopment())
 
 // 12. Endpoints
 app.MapControllers();
-app.MapHub<NotificationHub>("/hubs/notifications");
+app.MapHub<NotificationHub>(
+    "/hubs/notifications", options =>
+    {
+        options.CloseOnAuthenticationExpiration = true;
+});
 
 // 13. Role Seeding
 using (var scope = app.Services.CreateScope())
