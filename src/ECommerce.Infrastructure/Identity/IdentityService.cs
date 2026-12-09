@@ -1,10 +1,15 @@
 ﻿using Application.Exceptions;
 using ECommerce.Application.DTOs.Identity;
+using ECommerce.Application.Interfaces.Email;
 using ECommerce.Application.Interfaces.Identity;
 using ECommerce.Domain.Interfaces;
 using FluentValidation;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using System.Net;
+using System.Text;
 
 namespace ECommerce.Infrastructure.Identity;
 
@@ -14,12 +19,15 @@ public class IdentityService : IIdentityService
     private readonly SignInManager<ApplicationUser> _signInManager;
     private readonly IValidator<RegisterDto> _registerValidator;
     private readonly IValidator<LoginDto> _loginValidator;
-
+    private readonly IValidator<ForgotPasswordDto> _forgotPasswordValidator;
+    private readonly IValidator<ResetPasswordDto> _resetPasswordValidator;
     private readonly JwtTokenService _jwtTokenService;
     private readonly RefreshTokenService _refreshTokenService;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
-
+    private readonly IEmailService _emailService;
+    private readonly AuthLinkSettings _authLinkSettings;
     private readonly JwtSettings _jwtSettings;
+    private readonly ILogger<IdentityService> _logger;
     private readonly IUnitOfWork _unitOfWork;
 
     public IdentityService(UserManager<ApplicationUser> userManager, 
@@ -30,7 +38,12 @@ public class IdentityService : IIdentityService
                             IOptions<JwtSettings> jwtSettings,
                             JwtTokenService jwtTokenService,
                             RefreshTokenService refreshTokenService,
-                            IRefreshTokenRepository refreshTokenRepository)
+                            IRefreshTokenRepository refreshTokenRepository,
+                            IEmailService emailService,
+                            IOptions<AuthLinkSettings> authLinkSettings,
+                            ILogger<IdentityService> logger,
+                            IValidator<ForgotPasswordDto> forgotPasswordValidator,
+                            IValidator<ResetPasswordDto> resetPasswordValidator)
     {
         _userManager = userManager;
         _signInManager = signInManager;
@@ -41,13 +54,18 @@ public class IdentityService : IIdentityService
         _jwtTokenService = jwtTokenService;
         _refreshTokenService = refreshTokenService;
         _refreshTokenRepository = refreshTokenRepository;
+        _emailService = emailService;
+        _authLinkSettings = authLinkSettings.Value;
+        _logger = logger;
+        _forgotPasswordValidator = forgotPasswordValidator;
+        _resetPasswordValidator = resetPasswordValidator;
     }
 
     public async Task<string?> GetUserEmailAsync(Guid userId)
     {
         var user = await _userManager.FindByIdAsync(userId.ToString());
         return user?.Email;
-    }
+    }   
 
     public async Task<AuthResponseDto> LoginAsync(
                 LoginDto dto,
@@ -129,6 +147,8 @@ public class IdentityService : IIdentityService
             throw;
         }
 
+        await TrySendConfirmationEmailAsync(
+                    user, cancellationToken);
     }
     public async Task<AuthResponseDto> RefreshAsync(
                 RefreshTokenDto dto,
@@ -279,5 +299,291 @@ public class IdentityService : IIdentityService
             RefreshToken = refreshToken,
             RefreshTokenExpiresAtUtc = refreshTokenEntity.Expires
         };
+    }
+
+    private async Task SendConfirmationEmailAsync(
+            ApplicationUser user,
+            CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var token = await _userManager
+            .GenerateEmailConfirmationTokenAsync(user);
+
+        var encodedToken = WebEncoders.Base64UrlEncode(
+            Encoding.UTF8.GetBytes(token));
+
+        var confirmationLink = QueryHelpers.AddQueryString(
+            _authLinkSettings.EmailConfirmationUrl,
+            new Dictionary<string, string?>
+            {
+                ["userId"] = user.Id.ToString(),
+                ["token"] = encodedToken
+            });
+
+        var safeName = WebUtility.HtmlEncode(user.FirstName);
+        var safeLink = WebUtility.HtmlEncode(confirmationLink);
+
+        var htmlBody = $"""
+        <h2>Welcome to E-Commerce, {safeName}!</h2>
+
+        <p>Please confirm your email address
+           to activate your account.</p>
+
+        <p>
+            <a href="{safeLink}">Confirm Email</a>
+        </p>
+
+        <p>This link expires in 24 hours.</p>
+
+        <p>If you did not create this account,
+           please ignore this email.</p>
+        """;
+
+        await _emailService.SendEmailAsync(
+            user.Email!,
+            "Confirm your email address",
+            htmlBody,
+            cancellationToken);
+    }
+
+    private async Task TrySendConfirmationEmailAsync(
+        ApplicationUser user,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await SendConfirmationEmailAsync(
+                user, cancellationToken);
+        }
+        catch (OperationCanceledException)
+            when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(
+                "Confirmation email failed for user {UserId}. " +
+                "Error type: {ErrorType}",
+                user.Id,
+                ex.GetType().Name);
+        }
+    }
+
+    public async Task ConfirmEmailAsync(
+        Guid userId,
+        string token,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (userId == Guid.Empty ||
+            string.IsNullOrWhiteSpace(token) ||
+            token.Length > 2048)
+        {
+            throw new BadRequestException(
+                "Invalid confirmation link.");
+        }
+
+        var user = await _userManager
+            .FindByIdAsync(userId.ToString());
+
+        if (user == null)
+        {
+            throw new BadRequestException(
+                "Invalid confirmation link.");
+        }
+
+        string decodedToken;
+
+        try
+        {
+            decodedToken = Encoding.UTF8.GetString(
+                WebEncoders.Base64UrlDecode(token));
+        }
+        catch (FormatException)
+        {
+            throw new BadRequestException(
+                "Invalid confirmation link.");
+        }
+
+        var result = await _userManager
+            .ConfirmEmailAsync(user, decodedToken);
+
+        if (!result.Succeeded)
+        {
+            throw new BadRequestException(
+                "Invalid or expired confirmation link.");
+        }
+    }
+
+    public async Task ResendConfirmationAsync(
+            ResendConfirmationDto dto,
+            CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (string.IsNullOrWhiteSpace(dto.Email) ||
+            dto.Email.Length > 256)
+        {
+            throw new BadRequestException(
+                "Invalid email address.");
+        }
+
+        var user = await _userManager
+            .FindByEmailAsync(dto.Email.Trim());
+
+        if (user == null || user.EmailConfirmed)
+        {
+            return;
+        }
+
+        await TrySendConfirmationEmailAsync(
+            user, cancellationToken);
+    }
+
+    public async Task ForgotPasswordAsync(
+            ForgotPasswordDto dto,
+            CancellationToken cancellationToken = default)
+    {
+        var validationResult = await _forgotPasswordValidator
+            .ValidateAsync(dto, cancellationToken);
+
+        if (!validationResult.IsValid)
+        {
+            throw new BadRequestException(
+                string.Join(", ", validationResult.Errors
+                    .Select(e => e.ErrorMessage)));
+        }
+
+        var user = await _userManager
+            .FindByEmailAsync(dto.Email.Trim());
+
+        if (user == null || !user.EmailConfirmed)
+        {
+            return;
+        }
+
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var token = await _userManager
+                .GeneratePasswordResetTokenAsync(user);
+
+            var encodedToken = WebEncoders.Base64UrlEncode(
+                Encoding.UTF8.GetBytes(token));
+
+            var safeName = WebUtility.HtmlEncode(user.FirstName);
+            var safeToken = WebUtility.HtmlEncode(encodedToken);
+
+            var htmlBody = $"""
+            <h2>Password Reset Request</h2>
+
+            <p>Hello {safeName},</p>
+
+            <p>We received a request to reset your password.</p>
+
+            <p>Use the following token to reset your password:</p>
+
+            <p><strong>{safeToken}</strong></p>
+
+            <p>This token expires in 24 hours.</p>
+
+            <p>If you did not request a password reset,
+               please ignore this email.</p>
+            """;
+
+            await _emailService.SendEmailAsync(
+                user.Email!,
+                "Reset your password",
+                htmlBody,
+                cancellationToken);
+        }
+        catch (OperationCanceledException)
+            when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(
+                "Password reset email failed for user {UserId}. " +
+                "Error type: {ErrorType}",
+                user.Id,
+                ex.GetType().Name);
+        }
+    }
+
+
+    public async Task ResetPasswordAsync(
+        ResetPasswordDto dto,
+        CancellationToken cancellationToken = default)
+    {
+        var validationResult = await _resetPasswordValidator
+            .ValidateAsync(dto, cancellationToken);
+
+        if (!validationResult.IsValid)
+        {
+            throw new BadRequestException(
+                string.Join(", ", validationResult.Errors
+                    .Select(e => e.ErrorMessage)));
+        }
+
+        var user = await _userManager
+            .FindByEmailAsync(dto.Email.Trim());
+
+        if (user == null || !user.EmailConfirmed)
+        {
+            throw new BadRequestException(
+                "Invalid password reset request.");
+        }
+
+        string decodedToken;
+
+        try
+        {
+            decodedToken = Encoding.UTF8.GetString(
+                WebEncoders.Base64UrlDecode(dto.Token));
+        }
+        catch (FormatException)
+        {
+            throw new BadRequestException(
+                "Invalid password reset token.");
+        }
+
+        await _unitOfWork.BeginTransactionAsync(
+            cancellationToken);
+
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var result = await _userManager.ResetPasswordAsync(
+                user,
+                decodedToken,
+                dto.NewPassword);
+
+            if (!result.Succeeded)
+            {
+                throw new BadRequestException(
+                    "Invalid or expired reset token, " +
+                    "or password does not meet the requirements.");
+            }
+
+            await _refreshTokenRepository.RevokeAllByUserIdAsync(
+                user.Id,
+                cancellationToken);
+
+            await _unitOfWork.CommitAsync(cancellationToken);
+        }
+        catch
+        {
+            await _unitOfWork.RollbackAsync(
+                CancellationToken.None);
+
+            throw;
+        }
     }
 }

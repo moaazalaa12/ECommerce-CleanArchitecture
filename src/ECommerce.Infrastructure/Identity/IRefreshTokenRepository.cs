@@ -1,7 +1,4 @@
 ﻿using ECommerce.Domain.Interfaces;
-using System;
-using System.Collections.Generic;
-using System.Text;
 
 namespace ECommerce.Infrastructure.Identity
 {
@@ -10,6 +7,10 @@ namespace ECommerce.Infrastructure.Identity
         Task<RefreshToken?> GetByTokenHashAsync(string tokenHash, CancellationToken cancellationToken = default);
         Task<bool> TryRevokeActiveAsync(
                 string tokenHash,
+                CancellationToken cancellationToken = default);
+
+        Task<int> RevokeAllByUserIdAsync(
+                Guid userId,
                 CancellationToken cancellationToken = default);
     }
 }

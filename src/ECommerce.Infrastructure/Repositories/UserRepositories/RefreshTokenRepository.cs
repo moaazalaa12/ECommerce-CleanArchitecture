@@ -38,5 +38,23 @@ namespace ECommerce.Infrastructure.Repositories.UserRepositories
 
             return affectedRows == 1;
         }
+
+        public async Task<int> RevokeAllByUserIdAsync(
+                    Guid userId,
+                    CancellationToken cancellationToken = default)
+        {
+            var now = DateTime.UtcNow;
+
+            return await _dbSet
+                        .Where(rt =>
+                            rt.UserId == userId &&
+                            rt.Revoked == null &&
+                            rt.Expires > now &&
+                            !rt.IsDeleted)
+                        .ExecuteUpdateAsync(setters => setters
+                            .SetProperty(rt => rt.Revoked, (DateTime?)now)
+                            .SetProperty(rt => rt.UpdatedAt, (DateTime?)now),
+                            cancellationToken);
+        }
     }
 }

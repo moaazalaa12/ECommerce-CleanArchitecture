@@ -1,10 +1,12 @@
-﻿using ECommerce.Application.Interfaces.Identity;
+﻿using ECommerce.Application.Interfaces.Email;
+using ECommerce.Application.Interfaces.Identity;
 using ECommerce.Application.Interfaces.Payment;
 using ECommerce.Domain.Interfaces;
 using ECommerce.Domain.Interfaces.CatalogInterfaces;
 using ECommerce.Domain.Interfaces.OrderInterfaces;
 using ECommerce.Domain.Interfaces.UserInterfaces;
 using ECommerce.Infrastructure.BackgroundJobs;
+using ECommerce.Infrastructure.ExternalServices.Email;
 using ECommerce.Infrastructure.ExternalServices.Payment;
 using ECommerce.Infrastructure.Identity;
 using ECommerce.Infrastructure.Persistence.DbContext;
@@ -47,11 +49,39 @@ public static class DependencyInjection
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
 
         // 3. Register External Services
-        // services.AddTransient<IEmailService, SmtpEmailService>();
+        services.AddOptions<MailjetSettings>()
+            .Bind(configuration.GetSection("MailjetSettings"))
+            .Validate(settings => !string.IsNullOrWhiteSpace(settings.ApiKey) &&
+                        !string.IsNullOrWhiteSpace(settings.SecretKey) &&
+                        !string.IsNullOrWhiteSpace(settings.SenderEmail) &&
+                        !string.IsNullOrWhiteSpace(settings.SenderName),
+                        "MailjetSettings configuration is invalid.")
+            .ValidateOnStart();
+        services.AddHttpClient<IEmailService, MailjetEmailService>(
+                            client =>
+                            {
+                                client.BaseAddress = new Uri(
+                                    "https://api.mailjet.com/");
+
+                                client.Timeout = TimeSpan.FromSeconds(30);
+                            });
+        services.AddOptions<AuthLinkSettings>()
+                .Bind(configuration.GetSection("AuthLinkSettings"))
+                .Validate(settings =>
+                    Uri.TryCreate(
+                        settings.EmailConfirmationUrl,
+                        UriKind.Absolute,
+                        out var uri) &&
+                    uri.Scheme == Uri.UriSchemeHttps,
+                    "Invalid email confirmation URL.")
+                .ValidateOnStart();
         services.AddScoped<IPaymentService, PaymentService>();
 
         // 4. Register Seeders
         services.AddScoped<RoleSeeder>();
+        services.Configure<AdminSeedSettings>(
+                configuration.GetSection("AdminSeedSettings"));
+        services.AddScoped<AdminSeeder>();
         // services.AddScoped<CategorySeeder>();
 
         // 5. Register Background Jobs (Hosted Services)

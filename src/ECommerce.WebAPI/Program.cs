@@ -4,6 +4,7 @@ using ECommerce.Infrastructure;
 using ECommerce.Infrastructure.BackgroundJobs;
 using ECommerce.Infrastructure.Identity;
 using ECommerce.Infrastructure.Persistence.Seeders;
+using ECommerce.WebAPI.Extensions;
 using ECommerce.WebAPI.Handlers;
 using ECommerce.WebAPI.Hubs;
 using ECommerce.WebAPI.Services;
@@ -137,8 +138,8 @@ builder.Services.AddCors(options =>
     });
 });
 
-builder.Services.AddScoped<IRealtimeNotifier,
-    SignalRRealtimeNotifier>();
+builder.Services.AddScoped<IRealtimeNotifier,SignalRRealtimeNotifier>();
+builder.Services.AddApiRateLimiting();
 
 var app = builder.Build();
 
@@ -162,11 +163,17 @@ if (app.Environment.IsDevelopment())
 
 // 11. Middleware Pipeline
 app.UseExceptionHandler();
+
 app.UseHttpsRedirection();
+
+app.UseRouting();
 
 app.UseCors("SignalRPolicy");
 
+app.UseRateLimiter();
+
 app.UseAuthentication();
+
 app.UseAuthorization();
 
 // Hangfire Dashboard
@@ -186,6 +193,14 @@ using (var scope = app.Services.CreateScope())
         .GetRequiredService<RoleSeeder>();
 
     await roleSeeder.SeedAsync();
+
+    if (app.Environment.IsDevelopment())
+    {
+        var adminSeeder = scope.ServiceProvider
+            .GetRequiredService<AdminSeeder>();
+
+        await adminSeeder.SeedAsync();
+    }
 }
 
 app.Run();

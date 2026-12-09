@@ -17,7 +17,10 @@ namespace ECommerce.Application.Features.Orders.Queries.GetOrderById
                 throw new NotFoundException($"Order with Id {request.OrderId} was not found.");
 
             if (order.UserId != request.UserId)
-                throw new UnauthorizedAccessException($"User with Id {request.UserId} is not authorized to access this order.");
+            {
+                throw new ForbiddenException(
+                    "You are not authorized to access this order.");
+            }
 
             return _mapper.Map<OrderDto>(order);
         }
