@@ -27,7 +27,7 @@ namespace ECommerce.Infrastructure.Persistence.Configurations.UserConfigurations
                 .OnDelete(DeleteBehavior.Cascade);
 
             builder.HasOne<ApplicationUser>()
-                .WithMany()
+                .WithMany(u => u.Wishlist)
                 .HasForeignKey(w => w.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
         }

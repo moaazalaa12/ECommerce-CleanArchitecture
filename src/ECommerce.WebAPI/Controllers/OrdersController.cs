@@ -1,4 +1,5 @@
-﻿using ECommerce.Application.Features.Orders.Commands.CancelOrder;
+﻿using ECommerce.Application.DTOs;
+using ECommerce.Application.Features.Orders.Commands.CancelOrder;
 using ECommerce.Application.Features.Orders.Commands.CreateOrder;
 using ECommerce.Application.Features.Orders.Commands.UpdateOrderStatus;
 using ECommerce.Application.Features.Orders.Queries.GetOrderById;
@@ -35,10 +36,21 @@ namespace ECommerce.WebAPI.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> GetUserOrders([FromQuery] GetUserOrdersQuery query)
+        public async Task<IActionResult> GetUserOrders(
+                [FromQuery] PagedRequest<OrderSortColumn> request,
+                CancellationToken cancellationToken)
         {
-            query.UserId = User.GetUserId();
-            var result = await _mediator.Send(query);
+            var userId = User.GetUserId();
+
+            var query = new GetUserOrdersQuery(userId)
+            {
+                PageNumber = request.PageNumber,
+                PageSize = request.PageSize,
+                SortBy = request.SortBy,
+                IsDescending = request.IsDescending
+            };
+
+            var result = await _mediator.Send(query, cancellationToken);
 
             return Ok(result);
         }

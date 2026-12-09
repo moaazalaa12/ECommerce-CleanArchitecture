@@ -15,11 +15,6 @@ namespace ECommerce.WebAPI.Handlers
 
         public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
         {
-            if (exception is not ValidationException && exception is not UnauthorizedException)
-            {
-                _logger.LogError(exception, "Exception occurred during request execution.");
-            }
-
             var statusCode = exception switch
             {
                 ValidationException => StatusCodes.Status400BadRequest,
@@ -31,13 +26,19 @@ namespace ECommerce.WebAPI.Handlers
                 _ => StatusCodes.Status500InternalServerError
             };
 
+            if (statusCode >= StatusCodes.Status500InternalServerError)
+            {
+                _logger.LogError(
+                    exception,
+                    "Unexpected error during request execution. TraceId: {TraceId}",
+                    httpContext.TraceIdentifier);
+            }
+
             httpContext.Response.StatusCode = statusCode;
 
             var detail = statusCode == StatusCodes.Status500InternalServerError
-                    ? "An unexpected error occurred. Please try again later."
-                    : exception.InnerException != null
-                        ? $"{exception.Message} -> {exception.InnerException.Message}"
-                        : exception.Message;
+                ? "An unexpected error occurred. Please try again later."
+                : exception.Message;
 
             var problemDetails = new ProblemDetails
             {
