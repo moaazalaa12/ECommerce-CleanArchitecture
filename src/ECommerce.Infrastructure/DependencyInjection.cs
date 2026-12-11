@@ -1,11 +1,13 @@
 ﻿using ECommerce.Application.Interfaces.Email;
 using ECommerce.Application.Interfaces.Identity;
+using ECommerce.Application.Interfaces.Images;
 using ECommerce.Application.Interfaces.Payment;
 using ECommerce.Domain.Interfaces;
 using ECommerce.Domain.Interfaces.CatalogInterfaces;
 using ECommerce.Domain.Interfaces.OrderInterfaces;
 using ECommerce.Domain.Interfaces.UserInterfaces;
 using ECommerce.Infrastructure.BackgroundJobs;
+using ECommerce.Infrastructure.ExternalServices.Cloudinary;
 using ECommerce.Infrastructure.ExternalServices.Email;
 using ECommerce.Infrastructure.ExternalServices.Payment;
 using ECommerce.Infrastructure.Identity;
@@ -75,7 +77,16 @@ public static class DependencyInjection
                     uri.Scheme == Uri.UriSchemeHttps,
                     "Invalid email confirmation URL.")
                 .ValidateOnStart();
+        services.AddOptions<CloudinarySettings>()
+                .Bind(configuration.GetSection("CloudinarySettings"))
+                .Validate(settings =>
+                    !string.IsNullOrWhiteSpace(settings.CloudName) &&
+                    !string.IsNullOrWhiteSpace(settings.ApiKey) &&
+                    !string.IsNullOrWhiteSpace(settings.ApiSecret),
+                    "CloudinarySettings configuration is invalid.")
+                .ValidateOnStart();
         services.AddScoped<IPaymentService, PaymentService>();
+        services.AddScoped<IImageService, CloudinaryImageService>();
 
         // 4. Register Seeders
         services.AddScoped<RoleSeeder>();
