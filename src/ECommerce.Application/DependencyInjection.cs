@@ -1,8 +1,10 @@
 ﻿using ECommerce.Application.Behaviors;
+using ECommerce.Application.Interfaces.Categories;
 using ECommerce.Application.Interfaces.Notifications;
 using ECommerce.Application.Interfaces.Reviews;
 using ECommerce.Application.Interfaces.Wishlist;
 using ECommerce.Application.Services;
+using ECommerce.Application.Services.Categories;
 using ECommerce.Application.Services.Reviews;
 using ECommerce.Application.Services.Wishlist;
 using FluentValidation;
@@ -31,6 +33,7 @@ public static class DependencyInjection
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<IWishlistService, WishlistService>();
         services.AddScoped<IReviewService, ReviewService>();
+        services.AddScoped<ICategoryService, CategoryService>();
 
         return services;
     }

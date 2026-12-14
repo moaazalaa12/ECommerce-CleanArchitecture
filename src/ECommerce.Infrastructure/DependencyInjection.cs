@@ -49,6 +49,7 @@ public static class DependencyInjection
         services.AddScoped<IWishlistItemRepository, WishlistItemRepository>();
         services.AddScoped<IReviewRepository, ReviewRepository>();
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
+        services.AddScoped<ICategoryRepository, CategoryRepository>();
 
         // 3. Register External Services
         services.AddOptions<MailjetSettings>()
