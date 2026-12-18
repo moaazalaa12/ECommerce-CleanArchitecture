@@ -21,7 +21,7 @@ public class UnitOfWork : IUnitOfWork
     }
 
     public async Task<int> SaveChangesAsync(
-                    CancellationToken cancellationToken = default)
+    CancellationToken cancellationToken = default)
     {
         try
         {
@@ -36,18 +36,36 @@ public class UnitOfWork : IUnitOfWork
                 "Please refresh and try again.",
                 ex);
         }
+        catch (DbUpdateConcurrencyException ex)
+            when (ex.Entries.Any(e => e.Entity is Brand))
+        {
+            throw new ConflictException(
+                "The brand has been modified by another request. " +
+                "Please refresh and try again.",
+                ex);
+        }
         catch (DbUpdateException ex)
-            when (IsCategoryNameConflict(ex))
+            when (IsUniqueIndexConflict(
+                ex, "IX_Categories_ParentCategoryId_Name"))
         {
             throw new ConflictException(
                 "A category with this name already exists under the same parent.",
                 ex);
         }
+        catch (DbUpdateException ex)
+            when (IsUniqueIndexConflict(ex, "IX_Brands_Name"))
+        {
+            throw new ConflictException(
+                "A brand with this name already exists.",
+                ex);
+        }
     }
 
 
-    private static bool IsCategoryNameConflict(
-                        DbUpdateException exception)
+
+    private static bool IsUniqueIndexConflict(
+            DbUpdateException exception,
+            string indexName)
     {
         if (exception.InnerException is not SqlException sqlException)
             return false;
@@ -57,9 +75,10 @@ public class UnitOfWork : IUnitOfWork
             .Any(error =>
                 error.Number == 2601 &&
                 error.Message.Contains(
-                    "'IX_Categories_ParentCategoryId_Name'",
+                    $"'{indexName}'",
                     StringComparison.OrdinalIgnoreCase));
     }
+
 
     public async Task BeginTransactionAsync(CancellationToken cancellationToken = default)
     {

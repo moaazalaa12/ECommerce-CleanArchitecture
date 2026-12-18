@@ -1,7 +1,7 @@
 ﻿using CloudinaryDotNet;
 using CloudinaryDotNet.Actions;
 using ECommerce.Application.Interfaces.Images;
-using ECommerce.Application.Validators;
+using ECommerce.Application.Validators.Common;
 using Microsoft.Extensions.Options;
 using System.Net;
 using CloudinaryClient = CloudinaryDotNet.Cloudinary;

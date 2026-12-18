@@ -1,7 +1,7 @@
 ﻿using ECommerce.Application.DTOs.Categories;
 using ECommerce.Application.Interfaces.Images;
 
-namespace ECommerce.Application.Interfaces.Categories
+namespace ECommerce.Application.Interfaces.Catalog
 {
     public interface ICategoryService
     {

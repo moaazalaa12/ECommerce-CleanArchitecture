@@ -1,6 +1,6 @@
 ﻿using Application.Exceptions;
 
-namespace ECommerce.Application.Validators
+namespace ECommerce.Application.Validators.Common
 {
     public static class ImageFileValidator
     {

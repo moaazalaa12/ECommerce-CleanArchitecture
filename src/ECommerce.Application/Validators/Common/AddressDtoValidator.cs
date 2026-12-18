@@ -1,7 +1,7 @@
 ﻿using ECommerce.Application.DTOs.Orders;
 using FluentValidation;
 
-namespace ECommerce.Application.Validators
+namespace ECommerce.Application.Validators.Common
 {
     public class AddressDtoValidator : AbstractValidator<AddressDto>
     {

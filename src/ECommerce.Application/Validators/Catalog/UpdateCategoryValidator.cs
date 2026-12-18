@@ -1,7 +1,7 @@
 ﻿using ECommerce.Application.DTOs.Categories;
 using FluentValidation;
 
-namespace ECommerce.Application.Validators
+namespace ECommerce.Application.Validators.Catalog
 {
     public class UpdateCategoryValidator
     : AbstractValidator<UpdateCategoryDto>

@@ -1,7 +1,7 @@
 ﻿using Application.Exceptions;
 using AutoMapper;
 using ECommerce.Application.DTOs.Categories;
-using ECommerce.Application.Interfaces.Categories;
+using ECommerce.Application.Interfaces.Catalog;
 using ECommerce.Application.Interfaces.Images;
 using ECommerce.Domain.Entities.CatalogEntities;
 using ECommerce.Domain.Interfaces;
@@ -9,7 +9,7 @@ using ECommerce.Domain.Interfaces.CatalogInterfaces;
 using FluentValidation;
 using Microsoft.Extensions.Logging;
 
-namespace ECommerce.Application.Services.Categories
+namespace ECommerce.Application.Services.Catalog
 {
     public class CategoryService : ICategoryService
     {

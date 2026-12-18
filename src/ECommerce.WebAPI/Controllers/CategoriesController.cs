@@ -1,5 +1,5 @@
 ﻿using ECommerce.Application.DTOs.Categories;
-using ECommerce.Application.Interfaces.Categories;
+using ECommerce.Application.Interfaces.Catalog;
 using ECommerce.Application.Interfaces.Images;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;

@@ -4,7 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 
-namespace ECommerce.Application.Validators
+namespace ECommerce.Application.Validators.Identity
 {
     public class LoginValidator : AbstractValidator<LoginDto>
     {
