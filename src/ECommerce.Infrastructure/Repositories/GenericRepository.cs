@@ -19,7 +19,9 @@ public class GenericRepository<T>: IGenericRepository<T> where T : class
     
     public async Task<T?> GetByIdAsync(Guid id, CancellationToken cancellationToken)
     {
-        return await _dbSet.FindAsync(id, cancellationToken);
+        return await _dbSet.FindAsync(
+                        new object[] { id },
+                        cancellationToken);
     }
 
     public async Task<IReadOnlyList<T>> FindAsync(Expression<Func<T, bool>> predicate, CancellationToken cancellationToken)

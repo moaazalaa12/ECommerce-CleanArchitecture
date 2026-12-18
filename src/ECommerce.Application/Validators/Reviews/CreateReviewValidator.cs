@@ -1,7 +1,7 @@
 ﻿using ECommerce.Application.DTOs.Reviews;
 using FluentValidation;
 
-namespace ECommerce.Application.Validators
+namespace ECommerce.Application.Validators.Reviews
 {
     public class CreateReviewValidator : AbstractValidator<CreateReviewDto>
     {

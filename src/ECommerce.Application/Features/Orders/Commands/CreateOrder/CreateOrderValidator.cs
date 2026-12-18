@@ -1,4 +1,5 @@
 ﻿using ECommerce.Application.Validators;
+using ECommerce.Application.Validators.Common;
 using FluentValidation;
 
 namespace ECommerce.Application.Features.Orders.Commands.CreateOrder
